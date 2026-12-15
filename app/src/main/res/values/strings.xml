@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">Block Puzzle 3D</string>
+    <string name="home_title">BLOCK PUZZLE 3D</string>
+    <string name="home_subtitle">CLASSIC WOODEN EDITION</string>
+    <string name="btn_play">Play</string>
+    <string name="btn_continue_game">Continue Game</string>
+    <string name="btn_new_game">New Game</string>
+    <string name="btn_settings">Settings</string>
+    <string name="btn_close">Close</string>
+    <string name="btn_resume">Resume</string>
+    <string name="btn_restart">Restart</string>
+    <string name="btn_home">Home</string>
+    <string name="btn_play_again">Play Again</string>
+    <string name="btn_revive_ad">Watch Ad to Continue</string>
+    <string name="btn_bonus_ad">Watch Ad for +150 Bonus</string>
+    <string name="label_score">SCORE</string>
+    <string name="label_best">BEST</string>
+    <string name="label_combo">COMBO</string>
+    <string name="label_sound">Sound FX</string>
+    <string name="label_music">Music</string>
+    <string name="label_vibration">Vibration</string>
+    <string name="title_settings">Settings</string>
+    <string name="title_paused">Game Paused</string>
+    <string name="title_game_over">No More Moves</string>
+    <string name="msg_offline_ads">Ads unavailable offline. Gameplay works 100% offline.</string>
+    <string name="msg_new_best">New Best Score!</string>
+    <string name="settings_offline_note">Classic Wooden 3D • Progress &amp; best score saved locally on device.</string>
+</resources>

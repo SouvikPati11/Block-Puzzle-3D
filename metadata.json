@@ -1,0 +1,6 @@
+{
+  "name": "Block Puzzle 3D",
+  "description": "Offline-first Classic Wooden 3D block puzzle game with realistic wooden blocks, combo scoring, local persistence, and Unity Ads.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
