@@ -34,19 +34,26 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+          MISSING_SIGNING=""
+          [ -z "$KEYSTORE_BASE64" ] && MISSING_SIGNING="$MISSING_SIGNING KEYSTORE_BASE64"
+          [ -z "$KEYSTORE_PASSWORD" ] && MISSING_SIGNING="$MISSING_SIGNING KEYSTORE_PASSWORD"
+          [ -z "$KEY_ALIAS" ] && MISSING_SIGNING="$MISSING_SIGNING KEY_ALIAS"
+          [ -z "$KEY_PASSWORD" ] && MISSING_SIGNING="$MISSING_SIGNING KEY_PASSWORD"
+          if [ -z "$MISSING_SIGNING" ]; then
             echo "has_signing=true" >> "$GITHUB_OUTPUT"
+            echo "All four release signing secrets are present."
           else
             echo "has_signing=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Missing release signing secrets:$MISSING_SIGNING. Building app-debug.apk fallback instead."
             echo "### Release Signing Pending" >> "$GITHUB_STEP_SUMMARY"
-            echo "Signing secrets (\`KEYSTORE_BASE64\`, \`KEYSTORE_PASSWORD\`, \`KEY_ALIAS\`, \`KEY_PASSWORD\`) are not configured. Building \`app-debug.apk\` instead." >> "$GITHUB_STEP_SUMMARY"
+            echo "Missing signing secrets:$MISSING_SIGNING. Building \`app-debug.apk\` instead." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Decode Release Keystore
         if: steps.signing_check.outputs.has_signing == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+        run: printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > my-upload-key.jks
 
       - name: Ensure Debug Keystore Exists (Fallback)
         if: steps.signing_check.outputs.has_signing != 'true'
@@ -58,19 +65,36 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Generate .env for Unity Ads
+      - name: Validate & Generate .env for Unity Ads
         env:
           UNITY_GAME_ID_ANDROID: ${{ secrets.UNITY_GAME_ID_ANDROID }}
           UNITY_BANNER_AD_UNIT_ID: ${{ secrets.UNITY_BANNER_AD_UNIT_ID }}
           UNITY_INTERSTITIAL_AD_UNIT_ID: ${{ secrets.UNITY_INTERSTITIAL_AD_UNIT_ID }}
           UNITY_REWARDED_AD_UNIT_ID: ${{ secrets.UNITY_REWARDED_AD_UNIT_ID }}
         run: |
+          MISSING=""
+          if [ -z "$UNITY_GAME_ID_ANDROID" ]; then
+            MISSING="$MISSING UNITY_GAME_ID_ANDROID"
+          elif ! printf '%s' "$UNITY_GAME_ID_ANDROID" | grep -Eq '^[1-9][0-9]*$'; then
+            echo "::warning::UNITY_GAME_ID_ANDROID is not a valid positive numeric Game ID."
+            MISSING="$MISSING UNITY_GAME_ID_ANDROID(invalid)"
+          fi
+          [ -z "$UNITY_BANNER_AD_UNIT_ID" ] && MISSING="$MISSING UNITY_BANNER_AD_UNIT_ID"
+          [ -z "$UNITY_INTERSTITIAL_AD_UNIT_ID" ] && MISSING="$MISSING UNITY_INTERSTITIAL_AD_UNIT_ID"
+          [ -z "$UNITY_REWARDED_AD_UNIT_ID" ] && MISSING="$MISSING UNITY_REWARDED_AD_UNIT_ID"
+          if [ -n "$MISSING" ]; then
+            echo "::warning::Missing or invalid Unity Ads secrets:$MISSING. Ads will remain disabled in this build."
+            echo "### Unity Ads Config Warning" >> "$GITHUB_STEP_SUMMARY"
+            echo "Missing/invalid GitHub Secrets:$MISSING. Configure them before releasing." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "All four Unity Ads secrets validated (non-empty; numeric Game ID; Production Mode for Release)."
+          fi
           {
-            echo "UNITY_GAME_ID_ANDROID=${UNITY_GAME_ID_ANDROID:-0000000}"
-            echo "UNITY_TEST_MODE=false"
-            echo "UNITY_BANNER_AD_UNIT_ID=${UNITY_BANNER_AD_UNIT_ID:-Banner_Android}"
-            echo "UNITY_INTERSTITIAL_AD_UNIT_ID=${UNITY_INTERSTITIAL_AD_UNIT_ID:-Interstitial_Android}"
-            echo "UNITY_REWARDED_AD_UNIT_ID=${UNITY_REWARDED_AD_UNIT_ID:-Rewarded_Android}"
+            printf 'UNITY_GAME_ID_ANDROID=%s\n' "${UNITY_GAME_ID_ANDROID:-0000000}"
+            printf 'UNITY_TEST_MODE=false\n'
+            printf 'UNITY_BANNER_AD_UNIT_ID=%s\n' "${UNITY_BANNER_AD_UNIT_ID:-Banner_Android}"
+            printf 'UNITY_INTERSTITIAL_AD_UNIT_ID=%s\n' "${UNITY_INTERSTITIAL_AD_UNIT_ID:-Interstitial_Android}"
+            printf 'UNITY_REWARDED_AD_UNIT_ID=%s\n' "${UNITY_REWARDED_AD_UNIT_ID:-Rewarded_Android}"
           } > .env
 
       - name: Run Unit & Robolectric Tests
@@ -90,6 +114,10 @@ jobs:
       - name: Build Debug APK Fallback
         if: steps.signing_check.outputs.has_signing != 'true'
         run: ./gradlew :app:assembleDebug
+
+      - name: Clean Up Ephemeral Secrets
+        if: always()
+        run: rm -f .env my-upload-key.jks
 
       - name: Upload Release APK Artifact
         if: steps.signing_check.outputs.has_signing == 'true'

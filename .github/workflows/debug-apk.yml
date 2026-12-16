@@ -38,19 +38,36 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Generate .env for Secrets Gradle Plugin
+      - name: Validate & Generate .env for Secrets Gradle Plugin
         env:
           UNITY_GAME_ID_ANDROID: ${{ secrets.UNITY_GAME_ID_ANDROID }}
           UNITY_BANNER_AD_UNIT_ID: ${{ secrets.UNITY_BANNER_AD_UNIT_ID }}
           UNITY_INTERSTITIAL_AD_UNIT_ID: ${{ secrets.UNITY_INTERSTITIAL_AD_UNIT_ID }}
           UNITY_REWARDED_AD_UNIT_ID: ${{ secrets.UNITY_REWARDED_AD_UNIT_ID }}
         run: |
+          MISSING=""
+          if [ -z "$UNITY_GAME_ID_ANDROID" ]; then
+            MISSING="$MISSING UNITY_GAME_ID_ANDROID"
+          elif ! printf '%s' "$UNITY_GAME_ID_ANDROID" | grep -Eq '^[1-9][0-9]*$'; then
+            echo "::warning::UNITY_GAME_ID_ANDROID is not a valid positive numeric Game ID."
+            MISSING="$MISSING UNITY_GAME_ID_ANDROID(invalid)"
+          fi
+          [ -z "$UNITY_BANNER_AD_UNIT_ID" ] && MISSING="$MISSING UNITY_BANNER_AD_UNIT_ID"
+          [ -z "$UNITY_INTERSTITIAL_AD_UNIT_ID" ] && MISSING="$MISSING UNITY_INTERSTITIAL_AD_UNIT_ID"
+          [ -z "$UNITY_REWARDED_AD_UNIT_ID" ] && MISSING="$MISSING UNITY_REWARDED_AD_UNIT_ID"
+          if [ -n "$MISSING" ]; then
+            echo "::warning::Missing or invalid Unity Ads secrets:$MISSING. Debug build will use placeholder fallback values."
+            echo "### Unity Ads Config Warning" >> "$GITHUB_STEP_SUMMARY"
+            echo "Missing/invalid GitHub Secrets:$MISSING. Add them in Repository Settings -> Secrets and variables -> Actions." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "All four Unity Ads secrets validated (non-empty; numeric Game ID; Test Mode enabled for Debug)."
+          fi
           {
-            echo "UNITY_GAME_ID_ANDROID=${UNITY_GAME_ID_ANDROID:-0000000}"
-            echo "UNITY_TEST_MODE=true"
-            echo "UNITY_BANNER_AD_UNIT_ID=${UNITY_BANNER_AD_UNIT_ID:-Banner_Android}"
-            echo "UNITY_INTERSTITIAL_AD_UNIT_ID=${UNITY_INTERSTITIAL_AD_UNIT_ID:-Interstitial_Android}"
-            echo "UNITY_REWARDED_AD_UNIT_ID=${UNITY_REWARDED_AD_UNIT_ID:-Rewarded_Android}"
+            printf 'UNITY_GAME_ID_ANDROID=%s\n' "${UNITY_GAME_ID_ANDROID:-0000000}"
+            printf 'UNITY_TEST_MODE=true\n'
+            printf 'UNITY_BANNER_AD_UNIT_ID=%s\n' "${UNITY_BANNER_AD_UNIT_ID:-Banner_Android}"
+            printf 'UNITY_INTERSTITIAL_AD_UNIT_ID=%s\n' "${UNITY_INTERSTITIAL_AD_UNIT_ID:-Interstitial_Android}"
+            printf 'UNITY_REWARDED_AD_UNIT_ID=%s\n' "${UNITY_REWARDED_AD_UNIT_ID:-Rewarded_Android}"
           } > .env
 
       - name: Run Unit & Robolectric Tests
@@ -58,6 +75,10 @@ jobs:
 
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug
+
+      - name: Clean Up Ephemeral .env
+        if: always()
+        run: rm -f .env
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4

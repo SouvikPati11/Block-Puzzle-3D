@@ -87,20 +87,47 @@ class AdPolicyTest {
   }
 
   @Test
-  fun unityAdsConfig_treatsPlaceholderAndNonNumericAsUnconfigured() {
-    val placeholder =
+  fun unityAdsConfig_treatsPlaceholderAndNonNumericOrBlankPlacementsAsUnconfigured() {
+    val validSynthetic =
       UnityAdsConfig(
-        gameId = UnityAdsConfig.PLACEHOLDER_GAME_ID,
+        gameId = "123456789",
         testMode = true,
-        bannerPlacementId = "Banner_Android",
-        interstitialPlacementId = "Interstitial_Android",
-        rewardedPlacementId = "Rewarded_Android",
+        bannerPlacementId = "Test_Banner",
+        interstitialPlacementId = "Test_Interstitial",
+        rewardedPlacementId = "Test_Rewarded",
       )
-    assertFalse(placeholder.isConfigured)
-    assertFalse(placeholder.copy(gameId = "").isConfigured)
-    assertFalse(placeholder.copy(gameId = "YOUR_GAME_ID").isConfigured)
+    assertTrue(validSynthetic.isConfigured)
+    assertTrue(validSynthetic.missingOrInvalidFields.isEmpty())
 
-    val real = placeholder.copy(gameId = "5712345")
-    assertTrue(real.isConfigured)
+    assertFalse(validSynthetic.copy(gameId = UnityAdsConfig.PLACEHOLDER_GAME_ID).isConfigured)
+    assertFalse(validSynthetic.copy(gameId = "").isConfigured)
+    assertFalse(validSynthetic.copy(gameId = "0").isConfigured)
+    assertFalse(validSynthetic.copy(gameId = "00000").isConfigured)
+    assertFalse(validSynthetic.copy(gameId = "-12345").isConfigured)
+    assertFalse(validSynthetic.copy(gameId = "YOUR_GAME_ID").isConfigured)
+
+    val missingPlacements =
+      validSynthetic.copy(
+        bannerPlacementId = " ",
+        interstitialPlacementId = "",
+        rewardedPlacementId = "",
+      )
+    assertFalse(missingPlacements.isConfigured)
+    assertEquals(
+      listOf(
+        UnityAdsConfig.KEY_BANNER_ID,
+        UnityAdsConfig.KEY_INTERSTITIAL_ID,
+        UnityAdsConfig.KEY_REWARDED_ID,
+      ),
+      missingPlacements.missingOrInvalidFields,
+    )
+  }
+
+  @Test
+  fun unityAdsTestMode_enforcesTestInDebugAndProductionInRelease() {
+    assertTrue(UnityAdsConfig.resolveTestMode(isDebugBuild = true, envTestModeRaw = "false"))
+    assertTrue(UnityAdsConfig.resolveTestMode(isDebugBuild = true, envTestModeRaw = "true"))
+    assertFalse(UnityAdsConfig.resolveTestMode(isDebugBuild = false, envTestModeRaw = "true"))
+    assertFalse(UnityAdsConfig.resolveTestMode(isDebugBuild = false, envTestModeRaw = "false"))
   }
 }

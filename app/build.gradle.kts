@@ -71,6 +71,11 @@ android {
   }
 }
 
+// Observe root .env so Gradle configuration cache invalidates whenever Secrets updates .env.
+@Suppress("UNUSED_VARIABLE")
+val hasEnvSecretsFile =
+  providers.fileContents(rootProject.layout.projectDirectory.file(".env")).asText.orNull != null
+
 // Configure the Secrets Gradle Plugin to use .env and .env.example files
 // to match the convention used in Web projects.
 secrets {

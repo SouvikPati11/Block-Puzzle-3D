@@ -10,44 +10,60 @@ data class UnityAdsConfig(
   val interstitialPlacementId: String,
   val rewardedPlacementId: String,
 ) {
+  val missingOrInvalidFields: List<String>
+    get() = buildList {
+      val trimmedGameId = gameId.trim()
+      val numericId = trimmedGameId.toLongOrNull()
+      if (
+        trimmedGameId.isEmpty() ||
+          trimmedGameId == PLACEHOLDER_GAME_ID ||
+          !trimmedGameId.all(Char::isDigit) ||
+          numericId == null ||
+          numericId <= 0L
+      ) {
+        add(KEY_GAME_ID)
+      }
+      if (bannerPlacementId.isBlank()) add(KEY_BANNER_ID)
+      if (interstitialPlacementId.isBlank()) add(KEY_INTERSTITIAL_ID)
+      if (rewardedPlacementId.isBlank()) add(KEY_REWARDED_ID)
+    }
+
   val isConfigured: Boolean
-    get() =
-      gameId.isNotBlank() &&
-        gameId != PLACEHOLDER_GAME_ID &&
-        gameId.all(Char::isDigit) &&
-        bannerPlacementId.isNotBlank() &&
-        interstitialPlacementId.isNotBlank() &&
-        rewardedPlacementId.isNotBlank()
+    get() = missingOrInvalidFields.isEmpty()
 
   companion object {
     const val PLACEHOLDER_GAME_ID = "0000000"
+    const val KEY_GAME_ID = "UNITY_GAME_ID_ANDROID"
+    const val KEY_BANNER_ID = "UNITY_BANNER_AD_UNIT_ID"
+    const val KEY_INTERSTITIAL_ID = "UNITY_INTERSTITIAL_AD_UNIT_ID"
+    const val KEY_REWARDED_ID = "UNITY_REWARDED_AD_UNIT_ID"
 
-    fun fromBuildConfig(): UnityAdsConfig {
-      val envTestMode =
-        BuildConfig.UNITY_TEST_MODE.trim().lowercase().toBooleanStrictOrNull() ?: true
+    fun resolveTestMode(isDebugBuild: Boolean, envTestModeRaw: String): Boolean {
+      val envTestMode = envTestModeRaw.trim().lowercase().toBooleanStrictOrNull() ?: true
       // Enforce Test Mode in debug builds and strictly enforce production mode in release builds
       // so test ad flags can never leak into a Google Play release.
-      val effectiveTestMode =
-        if (BuildConfig.DEBUG) {
-          true
-        } else {
-          if (envTestMode) {
+      return if (isDebugBuild) {
+        true
+      } else {
+        if (envTestMode) {
+          runCatching {
             Log.w(
               "BlockPuzzle3DAds",
               "UNITY_TEST_MODE=true ignored in Release build; enforcing testMode=false.",
             )
           }
-          false
         }
+        false
+      }
+    }
 
+    fun fromBuildConfig(): UnityAdsConfig {
       return UnityAdsConfig(
-        gameId = BuildConfig.UNITY_GAME_ID_ANDROID.trim(),
-        testMode = effectiveTestMode,
-        bannerPlacementId = BuildConfig.UNITY_BANNER_AD_UNIT_ID.trim().ifEmpty { "Banner_Android" },
-        interstitialPlacementId =
-          BuildConfig.UNITY_INTERSTITIAL_AD_UNIT_ID.trim().ifEmpty { "Interstitial_Android" },
-        rewardedPlacementId =
-          BuildConfig.UNITY_REWARDED_AD_UNIT_ID.trim().ifEmpty { "Rewarded_Android" },
+        gameId = BuildConfig.UNITY_GAME_ID_ANDROID.trim().trim('"'),
+        testMode = resolveTestMode(BuildConfig.DEBUG, BuildConfig.UNITY_TEST_MODE),
+        bannerPlacementId = BuildConfig.UNITY_BANNER_AD_UNIT_ID.trim().trim('"'),
+        interstitialPlacementId = BuildConfig.UNITY_INTERSTITIAL_AD_UNIT_ID.trim().trim('"'),
+        rewardedPlacementId = BuildConfig.UNITY_REWARDED_AD_UNIT_ID.trim().trim('"'),
       )
     }
   }

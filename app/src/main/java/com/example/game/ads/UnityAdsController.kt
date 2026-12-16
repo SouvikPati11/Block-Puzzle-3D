@@ -162,9 +162,15 @@ class UnityAdsController(
     _uiState.value = _uiState.value.copy(isOnline = online, isConfigured = config.isConfigured)
 
     if (!config.isConfigured) {
+      val missingKeys = config.missingOrInvalidFields.joinToString(", ")
       _uiState.value =
         _uiState.value.copy(
-          statusMessage = "Unity Game ID not configured. Playing in offline-safe mode.",
+          statusMessage =
+            if (missingKeys.isNotEmpty()) {
+              "Unity Ads configuration incomplete ($missingKeys). Playing in offline-safe mode."
+            } else {
+              "Unity Ads ID is not configured. Playing in offline-safe mode."
+            },
         )
       return
     }
