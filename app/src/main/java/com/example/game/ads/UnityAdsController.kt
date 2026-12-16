@@ -10,6 +10,7 @@ import com.unity3d.ads.IUnityAdsLoadListener
 import com.unity3d.ads.IUnityAdsShowListener
 import com.unity3d.ads.UnityAds
 import com.unity3d.ads.UnityAdsShowOptions
+import com.unity3d.services.core.configuration.AdsSdkInitializer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,6 +60,7 @@ class UnityAdsController(
   override val uiState: StateFlow<AdsUiState> = _uiState.asStateFlow()
 
   private var initializing = false
+  private var sdkStartupInitialized = false
 
   override fun refreshConnectivity() {
     val online = isNetworkAvailable(context)
@@ -90,6 +92,10 @@ class UnityAdsController(
 
     initializing = true
     try {
+      if (!sdkStartupInitialized) {
+        AdsSdkInitializer().create(context.applicationContext)
+        sdkStartupInitialized = true
+      }
       UnityAds.initialize(
         context.applicationContext,
         config.gameId,
