@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.game.ads.AdsUiState
+import com.example.game.ads.UnityBannerSlot
 import com.example.game.ui.GameUiState
 import com.example.game.ui.components.SettingToggleRow
 import com.example.game.ui.components.Tactile3DButton
@@ -249,6 +252,7 @@ fun PauseOverlay(
 fun GameOverOverlay(
   uiState: GameUiState,
   adsState: AdsUiState,
+  bannerView: View?,
   onPlayAgain: (Activity?) -> Unit,
   onHome: () -> Unit,
   onWatchRewardedRevive: (Activity?) -> Unit,
@@ -260,32 +264,38 @@ fun GameOverOverlay(
   val activity = LocalContext.current as? Activity
   val canShowRewarded = adsState.isConfigured && adsState.isOnline && adsState.isRewardedLoaded
 
-  Box(
+  Column(
     modifier =
       Modifier
         .fillMaxSize()
         .background(Color(0xFF0D0703).copy(alpha = 0.82f))
-        .padding(24.dp),
-    contentAlignment = Alignment.Center,
+        .statusBarsPadding()
+        .navigationBarsPadding()
+        .padding(horizontal = 24.dp, vertical = 12.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    Column(
-      modifier =
-        Modifier
-          .widthIn(max = 440.dp)
-          .fillMaxWidth()
-          .clip(RoundedCornerShape(28.dp))
-          .background(
-            Brush.verticalGradient(
-              colors = listOf(theme.surfaceCardLight, theme.bgTop),
-            ),
-          )
-          .border(2.dp, theme.surfaceCardBorder, RoundedCornerShape(28.dp))
-          .verticalScroll(rememberScrollState())
-          .padding(20.dp)
-          .testTag("game_over_overlay"),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(10.dp),
+    Box(
+      modifier = Modifier.weight(1f).fillMaxWidth(),
+      contentAlignment = Alignment.Center,
     ) {
+      Column(
+        modifier =
+          Modifier
+            .widthIn(max = 440.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+              Brush.verticalGradient(
+                colors = listOf(theme.surfaceCardLight, theme.bgTop),
+              ),
+            )
+            .border(2.dp, theme.surfaceCardBorder, RoundedCornerShape(28.dp))
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp)
+            .testTag("game_over_overlay"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
       if (uiState.isNewBestThisRun) {
         Row(
           modifier =
@@ -419,6 +429,13 @@ fun GameOverOverlay(
         contentColor = theme.textPrimary,
         testTag = "gameover_home_button",
       )
+      }
     }
+
+    UnityBannerSlot(
+      adsUiState = adsState,
+      bannerView = bannerView,
+      modifier = Modifier.padding(top = 6.dp),
+    )
   }
 }

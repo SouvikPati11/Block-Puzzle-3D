@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
 fun BlockPuzzle3DApp(viewModel: GameViewModel) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val adsState by viewModel.adsState.collectAsStateWithLifecycle()
+  val bannerView by viewModel.bannerView.collectAsStateWithLifecycle()
 
   BlockPuzzle3DTheme {
     Crossfade(
@@ -61,6 +62,7 @@ fun BlockPuzzle3DApp(viewModel: GameViewModel) {
           HomeScreen(
             uiState = uiState,
             adsState = adsState,
+            bannerView = bannerView,
             onPlayOrContinue = viewModel::continueSavedGame,
             onStartNewGame = viewModel::startNewGame,
             onOpenSettings = viewModel::openSettings,
@@ -75,6 +77,7 @@ fun BlockPuzzle3DApp(viewModel: GameViewModel) {
           GameplayScreen(
             uiState = uiState,
             adsState = adsState,
+            bannerView = bannerView,
             onPause = viewModel::pauseGame,
             onResume = viewModel::resumeGame,
             onRestart = viewModel::startNewGame,

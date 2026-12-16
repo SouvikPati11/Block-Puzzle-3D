@@ -67,6 +67,7 @@ import com.example.ui.theme.LocalGameTheme
 fun HomeScreen(
   uiState: GameUiState,
   adsState: AdsUiState,
+  bannerView: android.view.View?,
   onPlayOrContinue: () -> Unit,
   onStartNewGame: () -> Unit,
   onOpenSettings: () -> Unit,
@@ -298,7 +299,7 @@ fun HomeScreen(
       // Unity Banner Ad safely anchored at bottom away from controls
       UnityBannerSlot(
         adsUiState = adsState,
-        bannerPlacementId = uiState.bannerPlacementId,
+        bannerView = bannerView,
         modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
       )
     }

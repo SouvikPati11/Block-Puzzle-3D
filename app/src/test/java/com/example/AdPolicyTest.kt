@@ -3,6 +3,7 @@ package com.example
 import com.example.game.ads.AdSessionTracker
 import com.example.game.ads.RewardOutcome
 import com.example.game.ads.UnityAdsConfig
+import com.unity3d.ads.ShowFinishState
 import com.unity3d.ads.UnityAds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,23 +52,42 @@ class AdPolicyTest {
   }
 
   @Test
+  fun persistedCounterSync_hydratesPriorSessionCountSafely() {
+    val tracker = AdSessionTracker(minGamesBetweenInterstitials = 2)
+    tracker.syncPersistedCount(1)
+    assertEquals(1, tracker.gamesSinceInterstitial)
+    tracker.onGameFinished()
+    assertTrue(tracker.shouldShowInterstitialOnGameOver(isAdLoaded = true, isOnline = true))
+  }
+
+  @Test
   fun rewardCompletion_onlyGrantsOnVerifiedCompletedState() {
+    assertEquals(
+      RewardOutcome.GRANTED,
+      AdSessionTracker.evaluateShowFinishState(ShowFinishState.COMPLETED),
+    )
+    assertEquals(
+      RewardOutcome.SKIPPED_OR_INCOMPLETE,
+      AdSessionTracker.evaluateShowFinishState(ShowFinishState.SKIPPED),
+    )
+    assertEquals(
+      RewardOutcome.SKIPPED_OR_INCOMPLETE,
+      AdSessionTracker.evaluateShowFinishState(null),
+    )
+    @Suppress("DEPRECATION")
     assertEquals(
       RewardOutcome.GRANTED,
       AdSessionTracker.evaluateRewardCompletion(UnityAds.UnityAdsShowCompletionState.COMPLETED),
     )
+    @Suppress("DEPRECATION")
     assertEquals(
       RewardOutcome.SKIPPED_OR_INCOMPLETE,
       AdSessionTracker.evaluateRewardCompletion(UnityAds.UnityAdsShowCompletionState.SKIPPED),
     )
-    assertEquals(
-      RewardOutcome.SKIPPED_OR_INCOMPLETE,
-      AdSessionTracker.evaluateRewardCompletion(null),
-    )
   }
 
   @Test
-  fun unityAdsConfig_treatsPlaceholderAsUnconfigured() {
+  fun unityAdsConfig_treatsPlaceholderAndNonNumericAsUnconfigured() {
     val placeholder =
       UnityAdsConfig(
         gameId = UnityAdsConfig.PLACEHOLDER_GAME_ID,
@@ -77,6 +97,8 @@ class AdPolicyTest {
         rewardedPlacementId = "Rewarded_Android",
       )
     assertFalse(placeholder.isConfigured)
+    assertFalse(placeholder.copy(gameId = "").isConfigured)
+    assertFalse(placeholder.copy(gameId = "YOUR_GAME_ID").isConfigured)
 
     val real = placeholder.copy(gameId = "5712345")
     assertTrue(real.isConfigured)

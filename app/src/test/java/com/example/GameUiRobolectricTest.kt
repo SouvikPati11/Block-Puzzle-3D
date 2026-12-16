@@ -59,10 +59,14 @@ class GameUiRobolectricTest {
 
   private class FakeAdsController : AdsController {
     override val uiState: StateFlow<AdsUiState> = MutableStateFlow(AdsUiState(isOnline = false))
+    override val bannerView: StateFlow<android.view.View?> = MutableStateFlow(null)
     override val config: UnityAdsConfig =
       UnityAdsConfig("0000000", true, "Banner_Android", "Interstitial_Android", "Rewarded_Android")
+    override fun syncPersistedGamesCount(count: Int) = Unit
+    override fun currentGamesSinceInterstitial(): Int = 0
     override fun initializeIfPossible() = Unit
     override fun refreshConnectivity() = Unit
+    override fun preloadBanner() = Unit
     override fun preloadRewarded() = Unit
     override fun preloadInterstitial() = Unit
     override fun onGameOverReached(): Boolean = false
@@ -72,6 +76,7 @@ class GameUiRobolectricTest {
       onRewardGranted: () -> Unit,
       onNotGranted: (String) -> Unit,
     ) = onNotGranted("Offline")
+    override fun release() = Unit
   }
 
   @Test

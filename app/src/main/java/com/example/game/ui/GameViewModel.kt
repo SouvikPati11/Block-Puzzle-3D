@@ -76,9 +76,11 @@ class GameViewModel(
   val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
   val adsState: StateFlow<AdsUiState> = adsController.uiState
+  val bannerView: StateFlow<View?> = adsController.bannerView
 
   private var savedBoardSnapshot: BoardState? = null
   private var bannerSeq = 1L
+  private var pendingInterstitialEligible = false
 
   init {
     viewModelScope.launch {
@@ -87,6 +89,7 @@ class GameViewModel(
       soundEngine.soundEnabled = stored.soundEnabled
       soundEngine.musicEnabled = stored.musicEnabled
       hapticEngine.vibrationEnabled = stored.vibrationEnabled
+      adsController.syncPersistedGamesCount(stored.gamesSinceLastInterstitial)
 
       _uiState.update { state ->
         state.copy(
@@ -115,6 +118,7 @@ class GameViewModel(
 
   fun startNewGame() {
     soundEngine.playButton()
+    pendingInterstitialEligible = false
     val best = _uiState.value.boardState.bestScore
     val fresh = BoardEngine.createNewGame(bestScore = best)
     savedBoardSnapshot = fresh
@@ -300,12 +304,15 @@ class GameViewModel(
     if (newState.isGameOver) {
       soundEngine.playGameOver()
       soundEngine.setMusicPlaying(false)
-      adsController.onGameOverReached()
+      pendingInterstitialEligible = adsController.onGameOverReached()
     }
 
     viewModelScope.launch {
       storage.saveBestScore(newState.bestScore)
       storage.saveBoardState(savedBoardSnapshot)
+      if (newState.isGameOver) {
+        storage.saveGamesSinceInterstitial(adsController.currentGamesSinceInterstitial())
+      }
     }
 
     return true
@@ -340,25 +347,21 @@ class GameViewModel(
 
   fun onPlayAgain(activity: Activity?) {
     soundEngine.playButton()
-    if (activity != null) {
-      val trackerReady = adsState.value.isInterstitialLoaded && adsState.value.isOnline
-      if (trackerReady && shouldPresentInterstitialNow()) {
-        adsController.showInterstitialIfEligible(activity) {
-          startNewGame()
+    val shouldShowInterstitial =
+      pendingInterstitialEligible &&
+        adsState.value.isInterstitialLoaded &&
+        adsState.value.isOnline
+    pendingInterstitialEligible = false
+    if (activity != null && shouldShowInterstitial) {
+      adsController.showInterstitialIfEligible(activity) {
+        viewModelScope.launch {
+          storage.saveGamesSinceInterstitial(adsController.currentGamesSinceInterstitial())
         }
-        return
+        startNewGame()
       }
+      return
     }
     startNewGame()
-  }
-
-  private fun shouldPresentInterstitialNow(): Boolean {
-    val controller = adsController as? com.example.game.ads.UnityAdsController
-    return if (controller != null) {
-      controller.currentGamesSinceInterstitial() >= 2
-    } else {
-      false
-    }
   }
 
   fun watchRewardedToContinue(activity: Activity?) {
@@ -458,6 +461,7 @@ class GameViewModel(
   override fun onCleared() {
     super.onCleared()
     soundEngine.release()
+    adsController.release()
   }
 
   companion object {

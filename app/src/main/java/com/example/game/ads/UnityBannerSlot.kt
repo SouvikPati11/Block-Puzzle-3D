@@ -1,85 +1,77 @@
 package com.example.game.ads
 
-import android.app.Activity
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.unity3d.services.banners.BannerErrorInfo
-import com.unity3d.services.banners.BannerView
-import com.unity3d.services.banners.UnityBannerSize
 
 /**
- * Displays a real Unity BannerView at the bottom of the Home Screen when Unity Ads
- * is configured, initialized, and online. Never renders fake ads offline.
+ * Displays the preloaded Unity BannerAd view cleanly in Home or Game Over safe areas
+ * when Unity Ads is configured, initialized, and online. Never overlaps board controls
+ * and never triggers unnecessary reloads across screen transitions.
  */
 @Composable
 fun UnityBannerSlot(
   adsUiState: AdsUiState,
-  bannerPlacementId: String,
+  bannerView: View?,
   modifier: Modifier = Modifier,
 ) {
-  val context = LocalContext.current
-  val activity = context as? Activity
-  if (!adsUiState.isConfigured || !adsUiState.isInitialized || !adsUiState.isOnline || activity == null) {
+  if (!adsUiState.isConfigured || !adsUiState.isInitialized || !adsUiState.isOnline || bannerView == null) {
     return
   }
 
-  var bannerLoaded by remember { mutableStateOf(false) }
-  val bannerView =
-    remember(activity, bannerPlacementId) {
-      BannerView(activity, bannerPlacementId, UnityBannerSize(320, 50))
-    }
+  val containerHolder = remember { arrayOfNulls<FrameLayout>(1) }
 
   DisposableEffect(bannerView) {
-    bannerView.listener =
-      object : BannerView.IListener {
-        override fun onBannerLoaded(banner: BannerView) {
-          bannerLoaded = true
-        }
-
-        override fun onBannerShown(banner: BannerView) = Unit
-
-        override fun onBannerClick(banner: BannerView) = Unit
-
-        override fun onBannerFailedToLoad(banner: BannerView, errorInfo: BannerErrorInfo) {
-          bannerLoaded = false
-        }
-
-        override fun onBannerLeftApplication(banner: BannerView) = Unit
-      }
-    bannerView.load()
-
     onDispose {
-      bannerView.destroy()
+      containerHolder[0]?.removeView(bannerView)
     }
   }
 
-  if (bannerLoaded) {
-    Box(
-      modifier = modifier.fillMaxWidth().height(54.dp).testTag("unity_banner_slot"),
-      contentAlignment = Alignment.Center,
-    ) {
-      AndroidView(
-        factory = { ctx ->
-          FrameLayout(ctx).apply {
-            (bannerView.parent as? android.view.ViewGroup)?.removeView(bannerView)
-            addView(bannerView)
-          }
-        },
-      )
-    }
+  Box(
+    modifier = modifier.fillMaxWidth().height(54.dp).testTag("unity_banner_slot"),
+    contentAlignment = Alignment.Center,
+  ) {
+    AndroidView(
+      factory = { ctx ->
+        FrameLayout(ctx).apply {
+          containerHolder[0] = this
+          (bannerView.parent as? ViewGroup)?.removeView(bannerView)
+          addView(
+            bannerView,
+            FrameLayout.LayoutParams(
+              ViewGroup.LayoutParams.WRAP_CONTENT,
+              ViewGroup.LayoutParams.WRAP_CONTENT,
+              Gravity.CENTER,
+            ),
+          )
+        }
+      },
+      update = { container ->
+        containerHolder[0] = container
+        if (bannerView.parent !== container) {
+          (bannerView.parent as? ViewGroup)?.removeView(bannerView)
+          container.addView(
+            bannerView,
+            FrameLayout.LayoutParams(
+              ViewGroup.LayoutParams.WRAP_CONTENT,
+              ViewGroup.LayoutParams.WRAP_CONTENT,
+              Gravity.CENTER,
+            ),
+          )
+        }
+      },
+    )
   }
 }

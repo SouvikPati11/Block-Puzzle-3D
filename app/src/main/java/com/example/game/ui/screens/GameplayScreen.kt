@@ -82,6 +82,7 @@ import kotlinx.coroutines.delay
 fun GameplayScreen(
   uiState: GameUiState,
   adsState: AdsUiState,
+  bannerView: View?,
   onPause: () -> Unit,
   onResume: () -> Unit,
   onRestart: () -> Unit,
@@ -514,6 +515,7 @@ fun GameplayScreen(
       GameOverOverlay(
         uiState = uiState,
         adsState = adsState,
+        bannerView = bannerView,
         onPlayAgain = onPlayAgain,
         onHome = onHome,
         onWatchRewardedRevive = onWatchRewardedRevive,

@@ -1,5 +1,6 @@
 package com.example.game.ads
 
+import com.unity3d.ads.ShowFinishState
 import com.unity3d.ads.UnityAds
 
 enum class RewardOutcome {
@@ -18,10 +19,14 @@ class AdSessionTracker(
   initialGamesSinceInterstitial: Int = 0,
   private val clockMs: () -> Long = { System.currentTimeMillis() },
 ) {
-  var gamesSinceInterstitial: Int = initialGamesSinceInterstitial
+  var gamesSinceInterstitial: Int = initialGamesSinceInterstitial.coerceAtLeast(0)
     private set
 
   private var lastInterstitialShownAtMs: Long = 0L
+
+  fun syncPersistedCount(count: Int) {
+    gamesSinceInterstitial = maxOf(gamesSinceInterstitial, count.coerceAtLeast(0))
+  }
 
   fun onGameFinished() {
     gamesSinceInterstitial++
@@ -47,6 +52,13 @@ class AdSessionTracker(
   }
 
   companion object {
+    fun evaluateShowFinishState(state: ShowFinishState?): RewardOutcome =
+      when (state) {
+        ShowFinishState.COMPLETED -> RewardOutcome.GRANTED
+        ShowFinishState.SKIPPED, null -> RewardOutcome.SKIPPED_OR_INCOMPLETE
+      }
+
+    @Suppress("DEPRECATION")
     fun evaluateRewardCompletion(state: UnityAds.UnityAdsShowCompletionState?): RewardOutcome =
       when (state) {
         UnityAds.UnityAdsShowCompletionState.COMPLETED -> RewardOutcome.GRANTED
