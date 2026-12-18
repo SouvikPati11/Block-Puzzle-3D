@@ -130,4 +130,33 @@ class AdPolicyTest {
     assertFalse(UnityAdsConfig.resolveTestMode(isDebugBuild = false, envTestModeRaw = "true"))
     assertFalse(UnityAdsConfig.resolveTestMode(isDebugBuild = false, envTestModeRaw = "false"))
   }
+
+  @Test
+  fun unityAdsReleaseConfig_rejectsTestAndPlaceholderPlacementsInProductionMode() {
+    val releasePlaceholderPlacements =
+      UnityAdsConfig(
+        gameId = "123456789",
+        testMode = false,
+        bannerPlacementId = "Banner_Android",
+        interstitialPlacementId = "Interstitial_Android",
+        rewardedPlacementId = "test_rewarded",
+      )
+    assertFalse(releasePlaceholderPlacements.isConfigured)
+    assertEquals(
+      listOf(
+        UnityAdsConfig.KEY_BANNER_ID,
+        UnityAdsConfig.KEY_INTERSTITIAL_ID,
+        UnityAdsConfig.KEY_REWARDED_ID,
+      ),
+      releasePlaceholderPlacements.missingOrInvalidFields,
+    )
+
+    val releaseValidProduction =
+      releasePlaceholderPlacements.copy(
+        bannerPlacementId = "Prod_Banner",
+        interstitialPlacementId = "Prod_Interstitial",
+        rewardedPlacementId = "Prod_Rewarded",
+      )
+    assertTrue(releaseValidProduction.isConfigured)
+  }
 }

@@ -28,7 +28,6 @@ import com.unity3d.ads.ShowConfiguration
 import com.unity3d.ads.ShowFinishState
 import com.unity3d.ads.UnityAds
 import com.unity3d.ads.UnityAdsError
-import com.unity3d.services.core.configuration.AdsSdkInitializer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,7 +89,6 @@ class UnityAdsController(
   override val bannerView: StateFlow<View?> = _bannerView.asStateFlow()
 
   private var initializing = false
-  private var sdkStartupInitialized = false
   private var loadingBanner = false
   private var loadingInterstitial = false
   private var loadingRewarded = false
@@ -195,11 +193,6 @@ class UnityAdsController(
 
     initializing = true
     try {
-      if (!sdkStartupInitialized) {
-        AdsSdkInitializer().create(appContext)
-        sdkStartupInitialized = true
-      }
-
       val initConfig =
         InitializationConfiguration.Builder(config.gameId)
           .withContext(appContext)
@@ -252,14 +245,14 @@ class UnityAdsController(
     try {
       val showListener =
         object : BannerShowListener {
-          override fun onImpression(bannerAd: BannerAd) = Unit
+          override fun onImpression(banner: BannerAd) = Unit
 
-          override fun onClicked(bannerAd: BannerAd) = Unit
+          override fun onClicked(banner: BannerAd) = Unit
 
-          override fun onFailedToShow(bannerAd: BannerAd, error: UnityAdsError) {
+          override fun onFailedToShow(banner: BannerAd, error: UnityAdsError) {
             Log.w(tag, "Banner failed to show (${error.code}): ${error.message}")
             mainHandler.post {
-              if (loadedBannerAd === bannerAd) {
+              if (loadedBannerAd === banner) {
                 loadedBannerAd = null
                 _bannerView.value = null
                 _uiState.value = _uiState.value.copy(isBannerLoaded = false)
@@ -430,17 +423,17 @@ class UnityAdsController(
         activity,
         ShowConfiguration.Builder().build(),
         object : InterstitialShowListener {
-          override fun onStarted(ad: InterstitialAd) {
+          override fun onStarted(unityAd: InterstitialAd) {
             sessionTracker.markInterstitialShown()
           }
 
-          override fun onClicked(ad: InterstitialAd) = Unit
+          override fun onClicked(unityAd: InterstitialAd) = Unit
 
-          override fun onCompleted(ad: InterstitialAd, state: ShowFinishState) {
+          override fun onCompleted(unityAd: InterstitialAd, state: ShowFinishState) {
             mainHandler.post { completeOnce() }
           }
 
-          override fun onFailed(ad: InterstitialAd, error: UnityAdsError) {
+          override fun onFailed(unityAd: InterstitialAd, error: UnityAdsError) {
             Log.w(tag, "Interstitial show failed (${error.code}): ${error.message}")
             mainHandler.post { completeOnce() }
           }
@@ -501,15 +494,15 @@ class UnityAdsController(
         activity,
         ShowConfiguration.Builder().build(),
         object : RewardedShowListener {
-          override fun onStarted(ad: RewardedAd) = Unit
+          override fun onStarted(unityAd: RewardedAd) = Unit
 
-          override fun onClicked(ad: RewardedAd) = Unit
+          override fun onClicked(unityAd: RewardedAd) = Unit
 
-          override fun onRewarded(ad: RewardedAd) {
+          override fun onRewarded(rewardedAd: RewardedAd) {
             rewardVerified = true
           }
 
-          override fun onCompleted(ad: RewardedAd, state: ShowFinishState) {
+          override fun onCompleted(unityAd: RewardedAd, state: ShowFinishState) {
             val outcome =
               if (rewardVerified) {
                 RewardOutcome.GRANTED
@@ -521,7 +514,7 @@ class UnityAdsController(
             }
           }
 
-          override fun onFailed(ad: RewardedAd, error: UnityAdsError) {
+          override fun onFailed(unityAd: RewardedAd, error: UnityAdsError) {
             Log.w(tag, "Rewarded show failed (${error.code}): ${error.message}")
             mainHandler.post {
               notifyOutcomeOnce(RewardOutcome.FAILED_TO_SHOW, "Ad could not be displayed.")

@@ -32,11 +32,12 @@ In GitHub: **Settings -> Secrets and variables -> Actions -> New repository secr
 
 ## 4. Run Release Workflows
 
-- Go to **Actions -> Build Signed Release APK** -> **Run workflow** -> downloads `app-release-apk`
-- Go to **Actions -> Build Signed Release AAB** -> **Run workflow** -> downloads `app-release-aab`
+- Go to **Actions -> Build Release APK** -> **Run workflow** -> downloads `Block-Puzzle-3D-Release-APK`
+- Go to **Actions -> Build Release AAB** -> **Run workflow** -> downloads `Block-Puzzle-3D-Release-AAB`
+- **Actions -> Build Debug APK** downloads `Block-Puzzle-3D-Debug-APK`
 
-If signing secrets are not yet configured, both workflows automatically fall back to building `app-debug.apk` and report that release signing is pending.
+If signing secrets or production Unity Ads secrets (`UNITY_GAME_ID_ANDROID`, `UNITY_BANNER_AD_UNIT_ID`, `UNITY_INTERSTITIAL_AD_UNIT_ID`, `UNITY_REWARDED_AD_UNIT_ID`) are missing or use test placeholders, the Release workflows fail cleanly with the missing secret names rather than falling back to a Debug build.
 
 ## 5. Package ID Note for Google Play
 
-The current `applicationId` in `app/build.gradle.kts` is `com.aistudio.blockpuzzle3d.vqmzrt`. Before your initial Google Play Console upload, you can update `applicationId` to your chosen Play Store package ID (such as `com.blockpuzzle3d.game`) if desired.
+The current `applicationId` in `app/build.gradle.kts` is `com.aistudio.blockpuzzle3d.vqmzrt`. Before your initial Google Play Console upload, keep this consistent across builds or update `applicationId` prior to first store submission.

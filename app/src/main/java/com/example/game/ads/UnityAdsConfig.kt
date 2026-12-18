@@ -23,9 +23,15 @@ data class UnityAdsConfig(
       ) {
         add(KEY_GAME_ID)
       }
-      if (bannerPlacementId.isBlank()) add(KEY_BANNER_ID)
-      if (interstitialPlacementId.isBlank()) add(KEY_INTERSTITIAL_ID)
-      if (rewardedPlacementId.isBlank()) add(KEY_REWARDED_ID)
+      val trimmedBanner = bannerPlacementId.trim()
+      val trimmedInterstitial = interstitialPlacementId.trim()
+      val trimmedRewarded = rewardedPlacementId.trim()
+
+      if (isInvalidPlacement(trimmedBanner, "Banner_Android", testMode)) add(KEY_BANNER_ID)
+      if (isInvalidPlacement(trimmedInterstitial, "Interstitial_Android", testMode)) {
+        add(KEY_INTERSTITIAL_ID)
+      }
+      if (isInvalidPlacement(trimmedRewarded, "Rewarded_Android", testMode)) add(KEY_REWARDED_ID)
     }
 
   val isConfigured: Boolean
@@ -37,6 +43,23 @@ data class UnityAdsConfig(
     const val KEY_BANNER_ID = "UNITY_BANNER_AD_UNIT_ID"
     const val KEY_INTERSTITIAL_ID = "UNITY_INTERSTITIAL_AD_UNIT_ID"
     const val KEY_REWARDED_ID = "UNITY_REWARDED_AD_UNIT_ID"
+
+    private fun isInvalidPlacement(
+      value: String,
+      defaultPlaceholder: String,
+      testMode: Boolean,
+    ): Boolean {
+      if (value.isBlank()) return true
+      if (!testMode) {
+        if (value == defaultPlaceholder) return true
+        if (value.startsWith("test_", ignoreCase = true) ||
+            value.startsWith("test-", ignoreCase = true) ||
+            value.equals("test", ignoreCase = true)) {
+          return true
+        }
+      }
+      return false
+    }
 
     fun resolveTestMode(isDebugBuild: Boolean, envTestModeRaw: String): Boolean {
       val envTestMode = envTestModeRaw.trim().lowercase().toBooleanStrictOrNull() ?: true
